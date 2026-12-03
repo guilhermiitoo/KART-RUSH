@@ -27,3 +27,17 @@ Dicas para gerar no Meshy:
 - **Direção:** a frente do modelo deve olhar para a frente (padrão do Meshy).
 
 Os modelos só carregam pelo site (Netlify). Abrindo o `index.html` direto do computador, aparece o modelo feito em código.
+
+## Cenário do Vulcão (Blender por código)
+
+`modelos/vulcao/*.glb` são gerados pelo script `blender/vulcao.py` (rodar: `python3 blender/vulcao.py`) e entram no jogo pelo `deluxe/dx-vulcao-blender.js`:
+
+| Arquivo | Troca no mapa |
+|---|---|
+| `ilha.glb` | ilhas de pedra no mar de lava → colunas de basalto hexagonais com borda de lava |
+| `pedra.glb` | rochas das curvas técnicas → 3 rochas fraturadas (`pedra_a/b/c`) |
+| `ponta.glb` | pontas da cratera e estalactites do túnel → obsidiana com lascas |
+| `cranio.glb` | crânio da Cratera do Dino → crânio de T-rex com as janelas vazadas |
+| `demonio.glb` | demônio gigante → `corpo`, `cabeca` e `mandibula` (a animação continua girando cabeça e boca) |
+
+Cada peça foi modelada para caber na mesma caixa da peça antiga, então só a malha muda: lugar, giro e tamanho continuam os mesmos.

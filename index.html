@@ -5567,7 +5567,7 @@ function cenVulcao(dd){const hw=W/2;V.tochas=[];V.band=[];V.olhos=[];V.fum=[];
  const longe=(x,z,m)=>{for(let i=0;i<N;i+=3)if((SP[i].x-x)**2+(SP[i].z-z)**2<m*m)return false;return true};
  /* ilhas de pedra, árvores secas, caveiras brilhando */
  const ilhas=[];for(let k=0;k<400&&ilhas.length<46;k++){const x=cx+(Math.random()-.5)*(x1-x0+500),z=cz+(Math.random()-.5)*(z1-z0+500),r=10+Math.random()*22;if(longe(x,z,hw+r+12)&&ilhas.every(q=>Math.hypot(q[0]-x,q[1]-z)>q[2]+r+8))ilhas.push([x,z,r])}
- const o=new THREE.Object3D(),im=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1.25,1,7),pedra,ilhas.length);ilhas.forEach((q,i)=>{o.position.set(q[0],.6,q[1]);o.rotation.set(0,Math.random()*6,0);o.scale.set(q[2],2.6+Math.random()*2,q[2]*(.7+Math.random()*.5));o.updateMatrix();im.setMatrixAt(i,o.matrix)});world.add(im);
+ const o=new THREE.Object3D(),im=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1.25,1,7),pedra,ilhas.length);ilhas.forEach((q,i)=>{o.position.set(q[0],.6,q[1]);o.rotation.set(0,Math.random()*6,0);o.scale.set(q[2],2.6+Math.random()*2,q[2]*(.7+Math.random()*.5));o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.userData.vul='ilha';world.add(im);
  ilhas.forEach((q,i)=>{const top=2.6;if(i%3===0){const g=new THREE.Group(),K=chKit(g),c=0x1E1614;K.cyl(.7,1.1,9,c,0,4.5,0);[[2.6,8,0,.9],[-2.2,7,1,-.8],[.5,9.5,-2,.5]].forEach(b=>K.limb([0,b[1]-2.5,0],[b[0],b[1]+1.5,b[2]],.35,c));g.position.set(q[0]+q[2]*.3,top,q[1]);g.rotation.y=Math.random()*6;world.add(g)}
   else if(i%3===1&&q[2]>14){const g=new THREE.Group(),K=chKit(g);K.ball(3.2,pedraC,0,3.2,0,[1,.9,1.1]);K.box(3.6,1.4,2.6,pedraC,0,.9,1.8);const e=new THREE.MeshBasicMaterial({color:0xFF7A1A});[-1,1].forEach(s=>{const b=K.ball(.75,e,s*1.2,3.6,2.7);V.olhos.push(b)});
    g.position.set(q[0],top,q[1]);g.rotation.y=Math.atan2(cx-q[0],cz-q[1]);g.scale.setScalar(1.3+Math.random()*.6);world.add(g)}});
@@ -5588,20 +5588,20 @@ function cenVulcao(dd){const hw=W/2;V.tochas=[];V.band=[];V.olhos=[];V.fum=[];
  placa(.036,'FORTALEZA VULCÂNICA','#FF6B22','Segura o calor!');
  /* curvas técnicas entre as rochas */
  for(let k=0;k<70;k++){const u=uO(1)+(uO(5)-uO(1))*Math.random(),s=Math.random()<.5?1:-1,p=ptAt(u,s*(hw+8+Math.random()*16));if(!longe(p.x,p.z,hw+6))continue;const r=3+Math.random()*5,b=new THREE.Mesh(chGeo('vrk',()=>new THREE.DodecahedronGeometry(1,0)),pedra);
-  b.position.set(p.x,r*.5,p.z);b.scale.set(r*1.3,r*(1+Math.random()),r);b.rotation.set(Math.random(),Math.random()*6,Math.random());world.add(b)}
+  b.position.set(p.x,r*.5,p.z);b.scale.set(r*1.3,r*(1+Math.random()),r);b.rotation.set(Math.random(),Math.random()*6,Math.random());b.userData.vul='pedra';world.add(b)}
  /* túnel de lava: estalactites, faixas de lava nas paredes */
  (d.tun||[]).forEach(([a,b])=>{const i0=Math.round(a*N),i1=Math.round(b*N),R=hw+4;placa(a-.004,'TÚNEL DE LAVA','#D9313F','Cuidado com as pedras!');
   for(let i=i0+3;i<i1-2;i+=2)for(let k=0;k<2;k++){const j=ts(i),an=.35+Math.random()*2.45,l=Math.cos(an)*R*.92,y=HT[j]+Math.sin(an)*R*.62*.92,c=new THREE.Mesh(chGeo('vst',()=>new THREE.ConeGeometry(1,1,6)),pedra),len=2+Math.random()*5;
-   c.position.set(SP[j].x+RT[j].x*l,y-len/2,SP[j].z+RT[j].z*l);c.scale.set(.6+Math.random()*.6,len,.6+Math.random()*.6);c.rotation.x=Math.PI;world.add(c)}
+   c.position.set(SP[j].x+RT[j].x*l,y-len/2,SP[j].z+RT[j].z*l);c.scale.set(.6+Math.random()*.6,len,.6+Math.random()*.6);c.rotation.x=Math.PI;c.userData.vul='ponta';world.add(c)}
   for(const s of[-1,1])world.add(ribbon(i0,i1,s*(hw+2.2),s*(hw+3.6),.4,new THREE.MeshBasicMaterial({color:0xFF6A1A}),8))});
  /* espiral e rampa */
  (d.esp||[]).forEach(([a])=>placa(a-.05,'ESPIRAL DO VULCÃO','#22D3FF','Sobe em caracol!'));
  (d.gI||[]).forEach(g=>placa(ts(g.r0-Math.round(30/SEG))/N,'RIO DE LAVA','#FF6B22','Acelere e pule!'));
  /* cratera com o crânio gigante e pontas de pedra */
  {const uc=uO(14),ic=ts(Math.round(uc*N)),t0=TG[ts(ic-10)],t1=TG[ts(ic+10)],turn=wrap(Math.atan2(t1.x,t1.z)-Math.atan2(t0.x,t0.z)),out=-(Math.sign(turn)||1);placa(uO(13),'CRATERA DO DINO','#FFD43B','Olha o tamanho desse crânio!');
-  const l=out*(hw+42),cr=cranio(),x=SP[ic].x+RT[ic].x*l,z=SP[ic].z+RT[ic].z*l;cr.position.set(x,Math.max(0,HT[ic]-6),z);cr.rotation.y=Math.atan2(SP[ic].x-x,SP[ic].z-z);cr.scale.setScalar(2.2);world.add(cr);V.cratera={x:SP[ic].x,z:SP[ic].z,y:HT[ic]};
+  const l=out*(hw+42),cr=cranio(),x=SP[ic].x+RT[ic].x*l,z=SP[ic].z+RT[ic].z*l;cr.position.set(x,Math.max(0,HT[ic]-6),z);cr.rotation.y=Math.atan2(SP[ic].x-x,SP[ic].z-z);cr.scale.setScalar(2.2);cr.userData.vul='cranio';world.add(cr);V.cratera={x:SP[ic].x,z:SP[ic].z,y:HT[ic]};
   for(let k=0;k<44;k++){const u=uO(13)+(uO(15)-uO(13))*k/44,s=k%2?1:-1,p=ptAt(u,s*(hw+14+Math.random()*30));if(!longe(p.x,p.z,hw+8)||Math.hypot(p.x-x,p.z-z)<40)continue;const h=10+Math.random()*22,c=new THREE.Mesh(chGeo('vsp',()=>new THREE.ConeGeometry(1,1,5)),pedra);
-   c.position.set(p.x,h/2,p.z);c.scale.set(3+Math.random()*3,h,3+Math.random()*3);c.rotation.y=Math.random()*6;world.add(c)}}
+   c.position.set(p.x,h/2,p.z);c.scale.set(3+Math.random()*3,h,3+Math.random()*3);c.rotation.y=Math.random()*6;c.userData.vul='ponta';world.add(c)}}
  /* atalho arriscado: borda sem muro (pedra com beirada de lava brilhando) */
  if(d.borda){const B2=d.borda,s=B2.s,top=new THREE.MeshStandardMaterial({color:LNr(0x5A4A44),roughness:.95});world.add(ribbon(B2.i0,B2.i1,s>0?hw:-hw-14,s>0?hw+14:-hw,.02,top,10));
   world.add(ribbon(B2.i0,B2.i1,s>0?hw+13:-hw-14,s>0?hw+14:-hw-13,.05,new THREE.MeshBasicMaterial({color:0xFF8A1F}),6));
@@ -5802,6 +5802,7 @@ on('visuals',dt=>{for(const k of karts){if(k.trT===undefined)continue;k.trT+=dt;
 <script src="deluxe/dx-map-candy.js"></script>
 <script src="deluxe/dx-map-pirata.js"></script>
 <script src="deluxe/dx-map-vulcao.js"></script>
+<script src="deluxe/dx-vulcao-blender.js"></script>
 <script src="deluxe/dx-room-rules.js"></script>
 <script src="deluxe/dx-map-quarto.js"></script>
 <script>

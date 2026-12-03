@@ -336,3 +336,174 @@ def renderizar(caminho, vistas, res=(1280, 800), amostras=48):
         saidas.append(sc.render.filepath)
         print('render:', sc.render.filepath)
     return saidas
+
+
+# ================================================================ orgânico: metaballs, ruído, cor por vértice
+from mathutils import noise as _nz  # noqa: E402
+
+
+def matv(nome, rough=0.8, metal=0.0, emit=None, emit_forca=2.0):
+    """material cuja cor vem da COR DO VÉRTICE (COLOR_0 no .glb): variação sem textura nenhuma"""
+    if nome in _MATS:
+        return _MATS[nome]
+    m = mat(nome, '#FFFFFF', rough=rough, metal=metal, emit=emit, emit_forca=emit_forca)
+    nt = m.node_tree
+    ca = nt.nodes.new('ShaderNodeVertexColor')
+    ca.layer_name = 'Col'
+    nt.links.new(ca.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    return m
+
+
+VISIVEL = 0.574   # com limiar 0,6 a superfície de uma metaball fica em 57,4% do raio de influência (medido)
+
+
+def massa(nome, elementos, material, resolucao=0.5, limiar=0.6):
+    """escultura por METABALLS (as bolas se fundem com transição suave).
+    elementos: (pos_jogo, raio, escala_jogo=(1,1,1), negativo=False) · negativo escava (órbitas, narinas)
+    o raio é o raio VISÍVEL da bola sozinha (já compensa o raio de influência do Blender)"""
+    mb = bpy.data.metaballs.new(nome)
+    mb.resolution = mb.render_resolution = resolucao
+    mb.threshold = limiar
+    for e in elementos:
+        pos, r = e[0], e[1]
+        esc = e[2] if len(e) > 2 and e[2] else (1, 1, 1)
+        el = mb.elements.new(type='ELLIPSOID')
+        el.co = G(*pos)
+        el.radius = r / VISIVEL
+        el.size_x, el.size_y, el.size_z = esc[0], esc[2], esc[1]
+        el.use_negative = bool(len(e) > 3 and e[3])
+    o = bpy.data.objects.new(nome + '_mb', mb)
+    bpy.context.scene.collection.objects.link(o)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+    bpy.data.objects.remove(o)
+    bpy.data.metaballs.remove(mb)
+    om = bpy.data.objects.new(nome, me)
+    bpy.context.scene.collection.objects.link(om)
+    me.materials.clear()
+    me.materials.append(material)
+    return om
+
+
+def membro(a, b, r1, r2=None, passo=1.1):
+    """bolas ao longo de um segmento (braço, chifre, pescoço) afinando de r1 até r2 (passo 1,1 = tubo com ~o raio pedido)"""
+    r2 = r1 if r2 is None else r2
+    A, B = Vector(a), Vector(b)
+    n = max(2, int((B - A).length / (min(r1, r2) * passo)) + 1)
+    return [(tuple(A.lerp(B, i / (n - 1))), r1 + (r2 - r1) * i / (n - 1)) for i in range(n)]
+
+
+def reduzir(o, tris):
+    """decimação até perto do número de triângulos pedido"""
+    o.data.calc_loop_triangles()
+    t = len(o.data.loop_triangles)
+    if t > tris:
+        m = o.modifiers.new('reduz', 'DECIMATE')
+        m.ratio = tris / t
+        aplicar(o)
+    return o
+
+
+def ruido(p, escala=1.0, oitavas=4, semente=0.0):
+    """ruído fractal em [-1, 1] num ponto (Vector)"""
+    v = Vector(p) * escala + Vector((semente * 17.1, semente * 3.7, semente * 9.3))
+    s, a, t = 0.0, 1.0, 0.0
+    for _ in range(oitavas):
+        s += _nz.noise(v) * a
+        t += a
+        v *= 2.03
+        a *= 0.5
+    return s / t
+
+
+def deslocar(o, fn):
+    """move cada vértice ao longo da normal: fn(pos_jogo) devolve a distância"""
+    me = o.data
+    for v in me.vertices:
+        pj = Vector((v.co.x, v.co.z, -v.co.y))
+        v.co += v.normal * fn(pj)
+    me.update()
+    return o
+
+
+def pintar(o, fn):
+    """cor por vértice (atributo 'Col'): fn(pos_jogo, normal_jogo, nome_material) -> '#RRGGBB' ou (r,g,b) sRGB 0-1"""
+    me = o.data
+    at = me.color_attributes.get('Col') or me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    mw = o.matrix_world
+    nmat = mw.to_3x3().inverted().transposed()
+    for p in me.polygons:
+        mn = me.materials[p.material_index].name if me.materials else ''
+        n = (nmat @ p.normal).normalized()
+        nj = Vector((n.x, n.z, -n.y))
+        for li in p.loop_indices:
+            co = mw @ me.vertices[me.loops[li].vertex_index].co
+            c = fn(Vector((co.x, co.z, -co.y)), nj, mn)
+            if isinstance(c, str):
+                c = hexcor(c)
+            else:
+                c = tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c[:3]) + (1.0,)
+            at.data[li].color = c
+    me.color_attributes.active_color = at
+    return o
+
+
+def mistura(c1, c2, t):
+    """mistura duas cores '#RRGGBB' (t de 0 a 1) -> (r,g,b) sRGB"""
+    a = [int(c1.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    b = [int(c2.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    t = max(0.0, min(1.0, t))
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+def faces_em_material(o, material, teste):
+    """troca o material das faces em que teste(centro_jogo, normal_jogo) é verdadeiro (veios de lava, rachaduras)"""
+    me = o.data
+    if material.name not in [m.name for m in me.materials]:
+        me.materials.append(material)
+    idx = [m.name for m in me.materials].index(material.name)
+    for p in me.polygons:
+        c = p.center
+        n = p.normal
+        if teste(Vector((c.x, c.z, -c.y)), Vector((n.x, n.z, -n.y))):
+            p.material_index = idx
+    return o
+
+
+def encaixar(o, mn_jogo, mx_jogo):
+    """escala e move a malha para caber exatamente na caixa (coordenadas do jogo)"""
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    lo = Vector([min(v[i] for v in vs) for i in range(3)])
+    hi = Vector([max(v[i] for v in vs) for i in range(3)])
+    A, B = G(*mn_jogo), G(*mx_jogo)
+    alvo_lo = Vector([min(A[i], B[i]) for i in range(3)])
+    alvo_hi = Vector([max(A[i], B[i]) for i in range(3)])
+    s = Vector([(alvo_hi[i] - alvo_lo[i]) / max(1e-6, hi[i] - lo[i]) for i in range(3)])
+    M = Matrix.Translation(alvo_lo) @ Matrix.Diagonal((*s, 1)) @ Matrix.Translation(-lo)
+    o.data.transform(o.matrix_world.inverted() @ M @ o.matrix_world)
+    return o
+
+
+def exportar_cores(caminho, objs):
+    """como exportar(), mas leva a cor por vértice (COLOR_0) junto"""
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    for o in bpy.context.scene.objects:
+        o.select_set(o in objs)
+    bpy.ops.export_scene.gltf(filepath=caminho, export_format='GLB', use_selection=True,
+                              export_apply=True, export_yup=True, export_texcoords=False,
+                              export_normals=True, export_materials='EXPORT', export_vertex_color='MATERIAL')
+    print('exportado:', caminho, os.path.getsize(caminho) // 1024, 'KB')
+
+
+def furar(o, cortes, seg=16):
+    """furos de verdade (booleano): cortes = [(pos_jogo, (rx, ry, rz))] elipsoides que atravessam a malha.
+    Bom para janelas de crânio, órbitas, buracos de rocha — coisa que metaball negativa não faz bem."""
+    for i, (pos, raios) in enumerate(cortes):
+        c = esfera('_corte%d' % i, 1.0, pos, o.active_material, escala=raios, seg=seg)
+        m = o.modifiers.new('fura%d' % i, 'BOOLEAN')
+        m.operation = 'DIFFERENCE'
+        m.solver = 'EXACT'
+        m.object = c
+        aplicar(o)
+        bpy.data.objects.remove(c)
+    return o

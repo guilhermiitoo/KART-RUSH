@@ -55,7 +55,8 @@ Isso vale para **qualquer** veículo em `modelos/veiculos/<id>.glb`, inclusive o
 
 ## Arquivos
 
-- `kr.py` – biblioteca: caixas arredondadas, cilindros, tubos entre dois pontos, torno (sólido de revolução), molas, adesivos em relevo, exportar e renderizar. Tudo em **coordenadas do jogo** (x lado, y cima, z frente).
+- `kr.py` – biblioteca: caixas arredondadas, cilindros, tubos entre dois pontos, torno (sólido de revolução), molas, adesivos em relevo, exportar e renderizar. Para formas orgânicas: `massa` (escultura por metaballs; o raio pedido é o raio que aparece), `membro` (bolas ao longo de um segmento), `furar` (furos booleanos), `deslocar`/`ruido` (superfície irregular), `pintar` (cor por vértice) e `reduzir` (decimação). Tudo em **coordenadas do jogo** (x lado, y cima, z frente).
+- `vulcao.py` – cenário do Vulcão (modo inferno): ilhas de colunas de basalto, rochas fraturadas, pontas de obsidiana, crânio de T-rex e o demônio gigante. Rodar: `python3 blender/vulcao.py` (ou `-- --so cranio,demonio` para só algumas peças). Saídas em `modelos/vulcao/`, fotos em `blender/previews/vulcao_*.png`.
 - `monstro.py` – o caminhão-monstro: pneu balão com cravos em V, aro com beadlock, eixos rígidos com diferencial, four-link, 8 amortecedores com mola, carroceria com blower, santo-antônio, barra de luz e chamas.
 
 Orçamento: ~32 mil triângulos no veículo inteiro (o jogo roda até 6 telas ao mesmo tempo).

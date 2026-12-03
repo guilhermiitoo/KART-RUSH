@@ -30,7 +30,7 @@ on('build',(dd,w)=>{if(dd!==d)return;X.anim=[];X.knock=[];const hw=W/2;
   H.cone(2.5,5,Dk,-1.6,7,22,[-.5,0,.3],null,4);H.cone(2.5,5,Dk,1.6,7,22,[-.5,0,-.3],null,4);
   for(let t=0;t<8;t++)H.cone(1.6,5,Fl(0xF2E8D0),-9.8+t*2.8,1.6,20.5-Math.abs(t-3.5)*.6,[PI,0,0],null,4);
   const J=H.sub('jaw',0,1,4);J.ico(14,Rd,0,-5,8,[1.25,.55,1.1],null,1);J.ball(9,Gw(0xFF5A1A),0,-2,10,[1.2,.4,1]);for(let t=0;t<7;t++)J.cone(1.5,4.6,Fl(0xF2E8D0),-8.4+t*2.8,-.5,19-Math.abs(t-3)*.8,null,null,4);
-  const g=B.put(K,best.x,-3,best.z,0,S),q=g.userData.parts;X.miolo={x:best.x,y:20,z:best.z};let fogo=6,abre=0;
+  const g=B.put(K,best.x,-3,best.z,0,S),q=g.userData.parts;X.miolo={x:best.x,y:20,z:best.z};X.demonio=g;let fogo=6,abre=0;
   X.anim.push((t,dt)=>{/* olha para o kart humano mais perto */let tg=null,bd=1e18;for(const k of (typeof humans!=='undefined'&&humans.length?humans:karts)){const dq=(k.x-g.position.x)**2+(k.z-g.position.z)**2;if(dq<bd){bd=dq;tg=k}}
    if(tg){const a=Math.atan2(tg.x-g.position.x,tg.z-g.position.z);q.head.rotation.y+=wrap(a-q.head.rotation.y)*(1-Math.exp(-1.2*dt))}
    q.head.rotation.x=Math.sin(t*.7)*.04;q.head.position.y=30+Math.sin(t*.9)*1.2;
