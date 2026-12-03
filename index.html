@@ -127,7 +127,14 @@ table{width:100%;border-collapse:collapse;margin-bottom:2.4vh}th{background:#1F4
 #lwarn{color:#FF8A8A;font-weight:800;font-size:1.7vh;text-align:center}
 #sLobby #lmsg{font-family:Oxanium,sans-serif;color:var(--ye);font-size:2.1vh;text-shadow:0 .3vh 0 rgba(0,0,0,.6)}
 </style></head><body>
-<script>window.PHONE=!!new URLSearchParams(location.search).get("join");addEventListener("error",e=>{if(String(e.message).includes("PHONEMODE"))e.preventDefault()});</script>
+<script>window.PHONE=!!new URLSearchParams(location.search).get("join");
+/* ONLINE · rede: STUN do Google (descobre o caminho) + TURN opcional (retransmite quando a conexão direta falha,
+ o que acontece muito no iPhone/Safari e em redes 4G). O TURN gratuito antigo (openrelayproject) não funciona mais sem conta.
+ Para ligar um TURN: crie uma conta grátis em metered.ca, copie a URL de credenciais
+ (https://SEU-APP.metered.live/api/v1/turn/credentials?apiKey=SUA_CHAVE) e cole em KR_TURN abaixo. */
+window.KR_TURN='';
+window.krIce=function(cb){const base=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let ok=false;const fim=l=>{if(ok)return;ok=true;cb({iceServers:base.concat(l||[])})};
+ if(!window.KR_TURN||!window.fetch)return fim();setTimeout(()=>fim(),4000);fetch(window.KR_TURN).then(r=>r.json()).then(l=>fim(Array.isArray(l)?l:[])).catch(()=>fim())};addEventListener("error",e=>{if(String(e.message).includes("PHONEMODE"))e.preventDefault()});</script>
 <canvas id="gl"></canvas>
 <div id="top"><div class="ttl"><b>KART RUSH</b><span id="fasettl">CORRIDA MALUCA</span></div><div id="clock">0:00</div></div>
 <div id="div"></div><canvas id="mini" width="400" height="280"></canvas><div id="big"></div>
@@ -3021,21 +3028,19 @@ const pb={};function padMenu(){const ps=pads(),p=ps[0];const el=$('padinfo');if(
  else if(state==='end'){if(edge(0)||edge(9))backFromEnd()}
  else if(state==='lobby'){if(edge(0)||edge(9))lobbyStart(true);if(edge(12))cycleFase(-1);if(edge(13))cycleFase(1);if(edge(8))cycleModo(1);if(edge(1)){state='menu';$('sLobby').classList.remove('on');$('sMenu').classList.add('on')}}}
 /* ---------- ONLINE (TV = anfitrião) ---------- */
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
- {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
-const online={peer:null,id:null,players:[],autoT:0,stT:0};
+const online={peer:null,pend:false,id:null,players:[],autoT:0,stT:0};
 function tx(p,m){try{p&&p.conn&&p.conn.open&&p.conn.send(m)}catch(e){}}
 function joinURL(){return location.origin+location.pathname+'?join='+online.id}
 function openLobby(){mode='online';state='lobby';online.autoT=0;$('sMenu').classList.remove('on');$('sEnd').classList.remove('on');$('sLobby').classList.add('on');
  $('lfase').textContent=faseTxt()+' · Q/E MODO · ↑/↓ MAPA';selectStage(mapaAtual());
  $('lwarn').textContent=location.protocol==='file:'?'⚠ Você abriu o arquivo direto do computador. Para os celulares entrarem, abra o jogo pelo link do site (Netlify).':'';
- if(!online.peer)createPeer();renderLobby()}
-function createPeer(){const PC=window.FakePeer||window.Peer;if(!PC){$('qr').textContent='Biblioteca online não carregou';return}
+ if(!online.peer&&!online.pend)createPeer();renderLobby()}
+function createPeer(){const PC=window.FakePeer||window.Peer;if(!PC){$('qr').textContent='Biblioteca online não carregou';return}if(online.pend)return;online.pend=true;$('qr').textContent='Conectando ao servidor…';krIce(ICE=>{online.pend=false;
  online.id=Math.random().toString(36).slice(2,7).toUpperCase();const p=new PC('mmtkart-'+online.id,{config:ICE});online.peer=p;$('qr').textContent='Conectando ao servidor…';
  p.on('open',()=>{renderQR();renderLobby()});
  p.on('error',e=>{if(e&&e.type==='unavailable-id'){try{p.destroy()}catch(_){}online.peer=null;createPeer()}else $('qr').textContent='Erro de conexão ('+(e&&e.type)+'). Verifique a internet.'});
  p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
- p.on('connection',c=>{c.on('data',d=>onNet(c,d));c.on('close',()=>{const pl=online.players.find(x=>x.conn===c);if(pl){pl.conn=null;if(!pl.kart)online.players=online.players.filter(x=>x!==pl);pushLobby()}})})}
+ p.on('connection',c=>{c.on('data',d=>onNet(c,d));c.on('error',e=>console.warn('[online] conexão',e&&e.type));c.on('close',()=>{const pl=online.players.find(x=>x.conn===c);if(pl){pl.conn=null;if(!pl.kart)online.players=online.players.filter(x=>x!==pl);pushLobby()}})})})}
 function renderQR(){try{const q=qrcode(0,'M');q.addData(joinURL());q.make();$('qr').innerHTML='<img src="'+q.createDataURL(8,2)+'">'}catch(e){$('qr').textContent='QR indisponível'}$('qroom').textContent='SALA '+online.id;$('qurl').textContent=joinURL()}
 function onNet(c,d){if(!d||!d.t||!d.cid)return;let pl=online.players.find(x=>x.cid===d.cid);
  if(d.t==='hello'){if(!pl){if(online.players.length>=MAXP){try{c.send({t:'full'})}catch(e){}return}pl={cid:d.cid,name:'',ci:-1,ready:false,inp:{}};online.players.push(pl)}pl.conn=c;pushLobby();if(pl.kart&&(state==='go'||state==='count'))tx(pl,{t:'race'});return}
@@ -5810,7 +5815,6 @@ requestAnimationFrame(loop);
 (function(){const room=new URLSearchParams(location.search).get('join');if(!room)return;
 document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');document.title='KART RUSH · Controle';
 const COLS=['#0A84FF','#F28C00','#11A86B','#D9313F','#8E5BE8','#E0B000'],CN=['AZUL','LARANJA','VERDE','VERMELHO','ROXO','AMARELO'];
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
 const css=document.createElement('style');css.textContent=`
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:#10182E;color:#fff;font-family:Inter,'Segoe UI',Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -5900,12 +5904,23 @@ function onData(d){if(!d||!d.t)return;
  else if(d.t==='end'){$('ep').textContent=d.place+'º LUGAR';$('ew').textContent='Vencedor: '+d.win;$('enx').textContent=d.next?d.next+' · aguarde a TV':'Aguarde a próxima corrida na TV';show('e')}
  else if(d.t==='lobbyback'){me.ready=false;show('j');renderChars()}
  else if(d.t==='full')status('Sala cheia (6 jogadores). Aguarde a próxima.')}
-function connect(){const PC=window.FakePeer||window.Peer;if(!PC){status('Biblioteca online não carregou');return}
- const peer=new PC(undefined,{config:ICE});let done=false;const retry=()=>{if(done)return;done=true;try{peer.destroy()}catch(e){}setTimeout(connect,2000)};
- peer.on('open',()=>{conn=peer.connect('mmtkart-'+room,{reliable:true});
-  conn.on('open',()=>{status('Conectado ✔ · Sala '+room);send({t:'hello'});if(me.name||me.ci>=0)send({t:'profile',name:me.name,ci:me.ci,veh:me.veh,ch:me.ch})});
-  conn.on('data',onData);conn.on('close',()=>{status('Conexão perdida — reconectando…');retry()});conn.on('error',()=>retry())});
- peer.on('error',e=>{status('Sem conexão com a TV ('+(e&&e.type)+') — tentando de novo…');retry()})}
+/* conexão com a TV. iPhone/Safari: o canal de dados só aceita TEXTO, então usa serialization 'json'
+ (no modo binário padrão a conexão nunca abria e o celular ficava "Conectando…" para sempre).
+ Cada tentativa tem prazo: se não abrir em 12 s, avisa e tenta de novo; voltando do segundo plano, reconecta. */
+let tent=0,vivo=false,atual=null,ger=0;
+const ajuda=()=>tent>=2?' · Confira se o celular está no mesmo Wi-Fi da TV'+(window.KR_TURN?'':' (no 4G ou em redes que bloqueiam, a sala precisa do servidor TURN)'):'';
+function connect(){const PC=window.FakePeer||window.Peer;if(!PC){status('Biblioteca online não carregou — recarregue a página');return}
+ const eu=++ger;tent++;vivo=false;status(tent>1?'Tentando de novo ('+tent+'ª vez) · Sala '+room+'…':'Conectando à sala '+room+'…');
+ krIce(ICE=>{if(eu!==ger)return;const peer=new PC(undefined,{config:ICE});atual=peer;let done=false;
+  const retry=msg=>{if(done||eu!==ger)return;done=true;clearTimeout(prazo);vivo=false;if(msg)status(msg+ajuda());try{peer.destroy()}catch(e){}setTimeout(()=>{if(eu===ger)connect()},2000)};
+  const prazo=setTimeout(()=>retry('A TV não respondeu'),12000);
+  peer.on('open',()=>{conn=peer.connect('mmtkart-'+room,{reliable:true,serialization:'json'});
+   conn.on('open',()=>{clearTimeout(prazo);vivo=true;tent=0;status('Conectado ✔ · Sala '+room);send({t:'hello'});if(me.name||me.ci>=0)send({t:'profile',name:me.name,ci:me.ci,veh:me.veh,ch:me.ch})});
+   conn.on('data',onData);conn.on('close',()=>retry('Conexão perdida — reconectando…'));conn.on('error',e=>retry('Erro na conexão ('+(e&&e.type||'canal')+') — tentando de novo…'))});
+  peer.on('disconnected',()=>{if(!done)try{peer.reconnect()}catch(e){}});
+  peer.on('error',e=>retry(e&&e.type==='peer-unavailable'?'Sala '+room+' não encontrada — a TV ainda está com a sala aberta?':'Sem conexão com a TV ('+(e&&e.type)+') — tentando de novo…'))})}
+/* iPhone congela a página em segundo plano: ao voltar, se caiu, reconecta na hora */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(!vivo||!conn||!conn.open){try{atual&&atual.destroy()}catch(e){}tent=0;connect()}});
 /* controle por toque */
 const P={},pad=$('pp');
 function scan(ts){const now={};for(const t of ts){const el=document.elementFromPoint(t.clientX,t.clientY),b=el&&el.closest&&el.closest('[data-k]');if(b)now[b.dataset.k]=1}
