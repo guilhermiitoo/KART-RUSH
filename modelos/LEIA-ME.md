@@ -17,8 +17,8 @@ O que o jogo faz sozinho:
 - **Falta de arquivo:** se o arquivo não existir, continua usando o modelo feito em código.
 
 O que muda com o veículo do Meshy:
-- **Cor e número:** ele fica com as cores da textura dele, então não pinta com a cor do jogador nem mostra o número. A cor do jogador continua na placa do nome.
-- **Rodas:** as rodas não giram, porque o modelo vem em uma peça só.
+- **Cor e número:** ele fica com as cores da textura dele e não mostra o número. Se um material se chamar `pintura`, ele pinta com a cor do jogador.
+- **Rodas:** num modelo de uma peça só, as rodas não giram. Se o `.glb` tiver peças chamadas `roda_FE`, `roda_FD`, `roda_TE` e `roda_TD`, elas giram e as da frente esterçam; peças `chassi…` ficam presas às rodas. Veja `blender/LEIA-ME.md` (o MONSTRO já é feito assim).
 
 Dicas para gerar no Meshy:
 - **Pose do piloto:** **sentado, com as mãos para a frente** (como se segurasse um volante), **sem o carro**.

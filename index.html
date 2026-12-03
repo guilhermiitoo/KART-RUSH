@@ -2694,7 +2694,17 @@ function vChamas(){vTex('chamas',256,128,g=>{const lg=g.createLinearGradient(0,0
  g.lineTo(0,122);g.closePath();g.fill();g.stroke()});return vAdesivo('chamas')}
 function vBrilho(){vTex('brilho',128,128,g=>{const r=g.createRadialGradient(64,64,6,64,64,64);r.addColorStop(0,'rgba(34,211,255,.9)');r.addColorStop(.5,'rgba(34,211,255,.35)');r.addColorStop(1,'rgba(34,211,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
  return VDM.brilho||(VDM.brilho=new THREE.MeshBasicMaterial({map:VTX.brilho,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}))}
-function vehBody(g,col,v){v=VEH[v]?v:VDEF;const vm=glbCopia('veiculos/'+v,6.6,0,1);if(vm){g.add(vm);g.userData.rodas=[];return vm}
+/* veículo .glb feito no Blender (pasta blender/): os nós roda_* viram rodas que giram (as da frente esterçam),
+ chassi* fica preso às rodas (não balança na suspensão) e o material pintura* recebe a cor do jogador */
+const GPINT={};
+function glbPecas(g,vm,col){const R=g.userData.rodas=[],F=g.userData.fixos=[],ach=[];
+ const busca=o=>{const n=(o.name||'').toLowerCase();if(/^roda/.test(n)||/^chassi/.test(n)){ach.push(o);return}o.children.forEach(busca)};busca(vm);
+ vm.traverse(o=>{if(!o.isMesh)return;const pinta=m=>m&&/^pintura/i.test(m.name)?(GPINT[m.uuid+col]||(GPINT[m.uuid+col]=Object.assign(m.clone(),{color:chCor(col)}))):m;
+  o.material=Array.isArray(o.material)?o.material.map(pinta):pinta(o.material)});
+ g.updateMatrixWorld(true);
+ ach.forEach(o=>{if(/^chassi/i.test(o.name)){g.attach(o);F.push(o);return}
+  const bb=new THREE.Box3().setFromObject(o),w=new THREE.Group();bb.getCenter(w.position);w.userData.r=Math.max(.1,(bb.max.y-bb.min.y)/2);g.add(w);w.updateMatrixWorld(true);w.attach(o);R.push(w)})}
+function vehBody(g,col,v){v=VEH[v]?v:VDEF;const vm=glbCopia('veiculos/'+v,6.6,0,1);if(vm){g.add(vm);glbPecas(g,vm,col);return vm}
  const K=chKit(g),P=chMat(col,{roughness:.35,metalness:.15}),n=cols.indexOf(col)+1||1,R=g.userData.rodas=[];
  const Bk=0x17181C,Dk=0x2B2F38,Si=chMat(0xD5DAE2,{metalness:.35,roughness:.22}),Gl=chMat(0xA8DAFF,{transparent:true,opacity:.42,roughness:.05}),
   Lz=chMat(0xFFF6D0,{emissive:0xFFE9A0,emissiveIntensity:.9}),Vm=chMat(0xFF2A2A,{emissive:0xFF1A1A,emissiveIntensity:1});
@@ -2775,7 +2785,7 @@ function makeKart(i,label,veh,ch){const g=new THREE.Group(),col=cols[i];g.rotati
  const body=vehBody(g,col,veh);
  const pil=buildChar(ch,veh);g.add(pil);
  /* suspensão: tudo menos as rodas vai para um grupo que inclina nas curvas e vibra com o motor */
- const susp=new THREE.Group(),rodas=g.userData.rodas||[];susp.position.y=.6;
+ const susp=new THREE.Group(),rodas=(g.userData.rodas||[]).concat(g.userData.fixos||[]);susp.position.y=.6;
  [...g.children].forEach(o=>{if(rodas.includes(o))return;g.remove(o);o.position.y-=.6;susp.add(o)});g.add(susp);
  g.userData.susp=susp;g.userData.cabeca=pil.userData.cabeca||null;
 
