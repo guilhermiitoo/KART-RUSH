@@ -4476,9 +4476,9 @@ on('start',()=>{const m=humans.length>2;$('mini').classList.toggle('muitos',m);$
 (function(){
 const RM=window.RMENU={on:true,scr:'home',hi:1,mi:0,camp:false,seed:true,snd:true,ls:'',pad:-1,unl:false};
 try{RM.snd=localStorage.getItem('kr_musica')!=='0'}catch(e){}
-const MOD=[{m:1,n:'1 JOGADOR',s:'você contra 3 robôs'},{m:2,n:'2 JOGADORES',s:'tela dividida · +2 robôs'},
- {m:3,n:'3 JOGADORES',s:'tela em 4 · câmera do líder · +1 robô'},{m:4,n:'4 JOGADORES',s:'tela em 4 · todos contra todos'},
- {m:'online',n:'ONLINE',s:'crie a sala · entre pelo celular'}];
+const MOD=[{m:1,n:'1 JOGADOR',s:'contra 3 robôs'},{m:2,n:'2 JOGADORES',s:'tela dividida'},
+ {m:3,n:'3 JOGADORES',s:'mais a câmera do líder'},{m:4,n:'4 JOGADORES',s:'todos contra todos'},
+ {m:'online',n:'ONLINE',s:'o celular vira controle'}];
 /* dificuldade (1–5), cor de destaque, chão e laterais da maquete e tipo de enfeite de cada mapa */
 const INFO={quarto:{d:3,c:'255,185,95',g:0xE8B986,s:0xAE805E,p:'doce'},gelo:{d:2,c:'111,211,255',g:0xEAF5FB,s:0x8FBBD2,p:'gelo'},candy:{d:3,c:'255,111,200',g:0xFF9ACB,s:0xB8743F,p:'doce'},
  pirata:{d:4,c:'255,194,75',g:0xE8CF8E,s:0xB8955A,p:'palma',mar:1},fogo:{d:5,c:'255,90,31',g:0x3B2622,s:0x1E1412,p:'vulcao'}};
@@ -4781,7 +4781,7 @@ const TV=document.createElement('div');TV.id='rmTv';document.body.appendChild(TV
 const kb=(k,p)=>{const pa=p&&{A:'a',B:'b',X:'x',Y:'y'}[k];return pa?`<kbd class="pa ${pa}">${k}</kbd>`:/^(LB|RB|SELECT|START|✚)$/.test(k)?`<kbd class="pd">${k}</kbd>`:`<kbd>${k}</kbd>`};
 const keyRow=L=>L.filter(x=>RM.pad>0?x.pad!==null:true).map(x=>`<span class="k${x.off?' off':''}${x.ed?' ed':''}">${(RM.pad>0&&x.pad?x.pad.map(k=>kb(k,1)):x.kb.map(k=>kb(k))).join('')}${x.t}</span>`).join('');
 function hints(force){const n=pads().length;if(!force&&n===RM.pad)return;RM.pad=n;const mus={kb:['M'],pad:['SELECT'],t:RM.snd?'MÚSICA LIGADA':'MÚSICA DESLIGADA',off:!RM.snd};
- $('rmKH').innerHTML=keyRow([{kb:['←','→'],pad:['✚'],t:'ESCOLHER'},{kb:['ENTER'],pad:['A'],t:'CONFIRMAR'},{kb:['H'],pad:['Y'],t:'COMO JOGAR'},mus,{kb:['F2'],pad:null,t:'EDITOR DE CENÁRIO',ed:1},{kb:['F3'],pad:null,t:'EDITOR DE PISTA',ed:2}])+
+ $('rmKH').innerHTML=keyRow([{kb:['←','→'],pad:['✚'],t:'ESCOLHER'},{kb:['ENTER'],pad:['A'],t:'CONFIRMAR'},{kb:['H'],pad:['Y'],t:'COMO JOGAR'},mus])+
   (n?`<span class="k" style="margin-left:auto;color:#9BE7C4">🎮 ${n} CONTROLE${n>1?'S':''} CONECTADO${n>1?'S':''}</span>`:'');
  $('rmKM').innerHTML=keyRow([{kb:['↑','↓'],pad:['✚'],t:'MAPA'},{kb:['Q','E'],pad:['LB','RB'],t:'MODO'},{kb:['ESC'],pad:['B'],t:'VOLTAR'},{kb:['P'],pad:null,t:'DESENHAR PISTA'},mus]);
  $('rmBack').firstChild.innerHTML=kb(n?'B':'ESC',n)+'VOLTAR';okTxt();difHTML();
@@ -4853,7 +4853,7 @@ function show(s){RM.scr=s;RM.seed=true;$('rmHome').classList.toggle('on',s==='ho
  if(s==='home'){RM.hi=Math.max(0,MOD.findIndex(o=>o.m===mode));homeHTML()}
  else if(s==='map'){RM.camp=false;const L=lista();RM.mi=Math.max(0,L.indexOf(SEL));mapHTML()}
  else gOpen();hints(true)}
-RM.show=show;
+RM.show=show;RM.setSom=v=>{unlock();setSom(v)};
 RM.snap=(S,cam,w,h)=>{if(!pvInit())return null;const R2=PV.R,pr=R2.getPixelRatio();R2.setPixelRatio(1);R2.setSize(w,h,false);R2.setClearColor(0,0);cam.aspect=w/h;cam.updateProjectionMatrix();R2.render(S,cam);const u=R2.domElement.toDataURL();R2.setPixelRatio(pr);PV.t=0;return u};
 
 /* ---------- maquete 3D (renderer próprio, leve: sem sombras, peças instanciadas) ---------- */
@@ -5796,7 +5796,7 @@ on('visuals',dt=>{for(const k of karts){if(k.trT===undefined)continue;k.trT+=dt;
 <script src="deluxe/dx-drive.js"></script>
 <script src="deluxe/dx-hud.js"></script>
 <script src="deluxe/dx-menu.js"></script>
-<script src="deluxe/dx-loja.js"></script>
+<script src="deluxe/dx-gadgets.js"></script>
 <script src="deluxe/dx-maps.js"></script>
 <script src="deluxe/dx-map-gelo.js"></script>
 <script src="deluxe/dx-map-candy.js"></script>
