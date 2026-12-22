@@ -1,6 +1,6 @@
 """QUARTO DOS GIGANTES 2.0 · maquete 3D do quarto (Blender por código, em metros).
 
-  python3 blender/quarto/quarto.py --saida PASTA [--vista iso|planta] [--rascunho] [--blend ARQ]
+  python3 blender/quarto/quarto.py --saida PASTA [--vista iso|planta|quarto|kart|cama] [--rascunho] [--blend ARQ]
 
 Gera a foto da vista e um .json com a posição de cada ponto na imagem (usado por prancha.py).
 As medidas vêm todas de medidas.py.
@@ -14,6 +14,7 @@ import medidas as M
 
 arg = lambda n, d=None: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d
 SAIDA, VISTA, RASC = os.path.abspath(arg('--saida', '.')), arg('--vista', 'iso'), '--rascunho' in sys.argv
+REAL = VISTA not in ('iso', 'planta')     # vistas de dentro: quarto fechado, sol pela janela
 random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -36,13 +37,19 @@ def mat(cor, rough=.55, metal=0, emit=0, bump=0, escala=60, tecido=False, madeir
     if bump or madeira:
         tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); no = N('ShaderNodeTexNoise')
         L(tc.outputs['Object'], mp.inputs[0]); L(mp.outputs[0], no.inputs['Vector']); no.inputs['Scale'].default_value = escala
-    if madeira:   # veio esticado no eixo pedido
-        mp.inputs['Scale'].default_value = tuple(.07 if 'xyz'[i] == madeira else 1 for i in range(3))
-        no.inputs['Scale'].default_value = 38; no.inputs['Detail'].default_value = 6
-        r = N('ShaderNodeValToRGB'); c = lin(cor)
-        r.color_ramp.elements[0].position = .3; r.color_ramp.elements[1].position = .72
-        r.color_ramp.elements[0].color = (c[0]*.62, c[1]*.55, c[2]*.48, 1); r.color_ramp.elements[1].color = tuple(min(1, v*1.18) for v in c[:3]) + (1,)
-        L(no.outputs[0], r.inputs[0]); L(r.outputs[0], b.inputs['Base Color'])
+    if madeira:   # veio largo distorcido + poros finos, deslocado e tingido por peça
+        oi = N('ShaderNodeObjectInfo'); ad = N('ShaderNodeVectorMath'); ad.operation = 'ADD'; sc_ = N('ShaderNodeVectorMath'); sc_.operation = 'SCALE'; sc_.inputs['Scale'].default_value = 37
+        cb = N('ShaderNodeCombineXYZ'); [L(oi.outputs['Random'], cb.inputs[i]) for i in range(3)]; L(cb.outputs[0], sc_.inputs[0]); L(tc.outputs['Object'], ad.inputs[0]); L(sc_.outputs[0], ad.inputs[1]); L(ad.outputs[0], mp.inputs[0])
+        mp.inputs['Scale'].default_value = tuple(.06 if 'xyz'[i] == madeira else 1 for i in range(3))
+        no.inputs['Scale'].default_value = 16; no.inputs['Detail'].default_value = 8; no.inputs['Roughness'].default_value = .55; no.inputs['Distortion'].default_value = .9
+        po = N('ShaderNodeTexNoise'); po.inputs['Scale'].default_value = 260; po.inputs['Detail'].default_value = 3; L(mp.outputs[0], po.inputs['Vector'])
+        r = N('ShaderNodeValToRGB'); c = lin(cor); e = r.color_ramp.elements
+        e[0].position = .32; e[1].position = .70; e[0].color = (c[0]*.66, c[1]*.58, c[2]*.50, 1); e[1].color = tuple(min(1, v*1.10) for v in c[:3]) + (1,)
+        q = e.new(.50); q.color = (c[0]*.93, c[1]*.89, c[2]*.84, 1)
+        hs = N('ShaderNodeHueSaturation'); mr = N('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = .80; mr.inputs['To Max'].default_value = 1.14; L(oi.outputs['Random'], mr.inputs[0]); L(mr.outputs[0], hs.inputs['Value'])
+        L(no.outputs[0], r.inputs[0]); L(r.outputs[0], hs.inputs['Color']); L(hs.outputs[0], b.inputs['Base Color'])
+        rr = N('ShaderNodeMapRange'); rr.inputs['To Min'].default_value = max(.1, rough-.12); rr.inputs['To Max'].default_value = rough+.14; L(no.outputs[0], rr.inputs[0]); L(rr.outputs[0], b.inputs['Roughness'])
+        bw = N('ShaderNodeBump'); bw.inputs['Strength'].default_value = .25; bw.inputs['Distance'].default_value = .0008; L(po.outputs[0], bw.inputs['Height']); L(bw.outputs[0], b.inputs['Normal'])
     if bump:
         bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .004
         L(no.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
@@ -50,7 +57,7 @@ def mat(cor, rough=.55, metal=0, emit=0, bump=0, escala=60, tecido=False, madeir
 def vidro():
     if 'v' not in _m:
         m = bpy.data.materials.new('vidro'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-        b.inputs['Base Color'].default_value = lin('#D5EEF5'); b.inputs['Roughness'].default_value = .08; b.inputs['Alpha'].default_value = .28
+        b.inputs['Base Color'].default_value = lin('#D5EEF5'); b.inputs['Roughness'].default_value = .08; b.inputs['Alpha'].default_value = .10 if REAL else .28
         _m['v'] = m
     return _m['v']
 CARV, CARV2 = mat('#B98556', .45, madeira='x'), mat('#B98556', .45, madeira='z')
@@ -130,6 +137,20 @@ def casca():
     px, pw, _ = M.PORTA; c = .10
     caixa(-t, -t, 0, px+t, t, c, par2, 0); caixa(px+pw, -t, 0, SX-px-pw+t, t, c, par2, 0); caixa(SX, 0, 0, t, SY, c, par, 0)
     for a in ((0, SY-.015, 0, SX, .015, .09), (0, 0, 0, .015, SY, .09)): caixa(*a, rod, .004)
+    if REAL:
+        ph = M.PORTA[2]
+        caixa(-t, -t, c, px+t, t, SZ-c, par2, 0); caixa(px+pw, -t, c, SX-px-pw+t, t, SZ-c, par2, 0); caixa(px, -t, ph, pw, t, SZ-ph, par2, 0); caixa(SX, 0, c, t, SY, SZ-c, par, 0)
+        caixa(-t, -t, SZ, SX+2*t, SY+2*t, .1, mat('#F6F4EF', .9), 0)
+        caixa(px, -.05, 0, pw, .04, ph, BRANCO, .004); cil(px+.07, .01, 1.02, .012, .05, CROMO, eixo='y'); caixa(px+.06, .03, 1.01, .12, .014, .018, CROMO, .005)
+        for a in ((px-.07, 0, 0, .07, .015, ph+.07), (px+pw, 0, 0, .07, .015, ph+.07), (px, 0, ph, pw, .015, .07)): caixa(*a, BRANCO, .004)
+        for a in ((0, 0, 0, px-.07, .015, .09), (px+pw+.07, 0, 0, SX-px-pw-.07, .015, .09), (SX-.015, 0, 0, .015, SY, .09)): caixa(*a, BRANCO, .004)
+    # quadros, tomada e interruptor
+    for i, (cx, cor, sol) in enumerate([(.62, '#7FA7B5', '#F2B632'), (1.28, '#E3A587', '#F6EFDD')]):
+        caixa(cx-.21, SY-.022, 1.32, .42, .022, .54, CARV2, .004); caixa(cx-.185, SY-.026, 1.345, .37, .006, .49, mat('#F6F1E6', .8), 0); caixa(cx-.14, SY-.028, 1.40, .28, .004, .38, mat(cor, .8), 0)
+        cil(cx+.05, SY-.030, 1.66, .045, .004, mat(sol, .8), eixo='y', b=0)
+        for k, (w_, h_, m_) in enumerate([(.0, .16, '#3D6A6E'), (.07, .11, '#2C4A5A')]):
+            me = bpy.data.meshes.new('mt'); z_ = 1.401; me.from_pydata([(cx-.139, SY-.031-k*.001, z_), (cx+.139, SY-.031-k*.001, z_), (cx+.139, SY-.031-k*.001, z_+h_*.5), (cx+.05+w_, SY-.031-k*.001, z_+h_*.35), (cx-.03+w_, SY-.031-k*.001, z_+h_), (cx-.139, SY-.031-k*.001, z_+h_*.4)], [], [(0, 1, 2, 3, 4, 5)]); obj('morro', me, mat(m_, .8))
+    caixa(3.70, SY-.012, .30, .08, .012, .12, BRANCO, .004); [cil(3.725+k*.03, SY-.013, .36, .005, .004, PRETO, eixo='y', b=0) for k in (0, 1)]
     # janela com caixilho, vidro, peitoril e cortinas
     f = .05
     for a in ((x0, SY-.02, z0, w, .1, f), (x0, SY-.02, z0+h-f, w, .1, f), (x0, SY-.02, z0, f, .1, h), (x0+w-f, SY-.02, z0, f, .1, h), (x0+w/2-f/2, SY, z0, f, .07, h), (x0, SY+.01, z0+h*.62, w, .05, .03)): caixa(*a, BRANCO, .005)
@@ -145,6 +166,29 @@ def casca():
         me = bpy.data.meshes.new('cort'); bm.to_mesh(me); bm.free(); o = obj('cortina', me, mat('#7F9FA6', .9, tecido=True), True); o.modifiers.new('s', 'SOLIDIFY').thickness = .004
 
 # ------------------------------------------------------------ móveis
+def edredom(x, y, w, m):
+    """tecido de verdade: cai sobre o colchão e forma as dobras; embaixo da pista fica amassado"""
+    col = [caixa(x+.02, y+.02, .10, w-.04, 1.9, .41, None, .04), caixa(x-1, y-1, .0, w+2, 3.2, .02, None, 0)]
+    for o in col: o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .012; o.collision.cloth_friction = 12
+    nx, ny = 110, 92; bm = bmesh.new(); W, D = w+.62, 1.75
+    V = [[bm.verts.new((x-.31+W*i/nx, y-.34+D*j/ny, .60+.012*math.sin(i*.31+j*.17)*math.sin(j*.23))) for j in range(ny+1)] for i in range(nx+1)]
+    for i in range(nx):
+        for j in range(ny): bm.faces.new((V[i][j], V[i+1][j], V[i+1][j+1], V[i][j+1]))
+    me = bpy.data.meshes.new('ed'); bm.to_mesh(me); bm.free(); o = obj('edredom', me, m, True)
+    c = o.modifiers.new('pano', 'CLOTH'); q = c.settings; q.quality = 6; q.mass = .35; q.tension_stiffness = q.compression_stiffness = 12; q.shear_stiffness = 5; q.bending_stiffness = 1.6; q.air_damping = 2
+    c.collision_settings.distance_min = .008; c.collision_settings.collision_quality = 3; c.point_cache.frame_end = 46
+    for f in range(1, 47): sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get(); novo = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = novo
+    P = M.pontos()[::4]; P = [p for p in P if .5 < p[2] < .6]
+    for v in novo.vertices:
+        if v.co.z > .48:
+            dd = min(math.hypot(p[0]-v.co.x, p[1]-v.co.y) for p in P); lim = .538 + max(0, dd-.15)*.6; v.co.z = min(v.co.z, lim)
+    novo.shade_smooth(); s1 = o.modifiers.new('s', 'SOLIDIFY'); s1.thickness = .022; s1.offset = -.4; o.modifiers.new('ss', 'SUBSURF').render_levels = 1
+    for k in col: bpy.data.objects.remove(k)
+def pelos(o, n, comp, m, filhos=12, raiz=.0009, solto=.35):
+    o.data.materials.append(m); o.modifiers.new('pelo', 'PARTICLE_SYSTEM'); ps = o.particle_systems[-1].settings
+    ps.type = 'HAIR'; ps.count = n; ps.hair_length = comp; ps.material = len(o.data.materials); ps.child_type = 'INTERPOLATED'; ps.rendered_child_count = filhos; ps.child_percent = 1
+    ps.root_radius = raiz/.01*1; ps.radius_scale = .01; ps.tip_radius = ps.root_radius*.35; ps.roughness_1 = comp*solto; ps.roughness_endpoint = comp*solto; ps.brownian_factor = comp*.3
 def cama():
     _, x, y, w, d, h = M.MOVEIS['cama']
     for a in (x+.04, x+w-.10):
@@ -152,7 +196,7 @@ def cama():
     caixa(x, y, .10, w, d-.04, .18, CARV, .012); caixa(x-.02, y+d-.05, .10, w+.04, .05, 1.0, CARV, .02)
     caixa(x+.02, y+.02, .27, w-.04, d-.08, .24, mat('#F4F1EA', .8, tecido=True, bump=.2, escala=90), .05, seg=6)
     lencol, colcha = mat('#F2EEE6', .85, tecido=True), mat('#48678A', .9, tecido=True, bump=.4, escala=140)
-    pano(x-.012, y-.012, .27, w+.024, 1.42, .275, colcha, .010, r=.05, cai=.27)
+    edredom(x, y, w, colcha)
     pano(x-.016, y+1.30, .29, w+.032, .20, .27, lencol, .008, r=.05, cai=0, ny=20)
     almofada(x+.40, y+1.72, .50, .66, .40, .17, lencol, .04, .12); almofada(x+1.19, y+1.72, .50, .66, .40, .17, lencol, -.05, .12)
     almofada(x+1.30, y+1.50, .53, .36, .30, .13, mat('#E0A04A', .9, tecido=True, bump=.4), .2, .3)
@@ -175,6 +219,9 @@ def mesa():
     for i, (c, hh) in enumerate(zip(['#C8553D', '#E9B44C', '#3D7A78', '#E6DFD0', '#5B5F97', '#8FB996'], [.23, .21, .25, .22, .24, .20])): caixa(x+1.12+i*.034, y+.60, h, .031, .17, hh, mat(c), .003)
     lx, ly = x+1.58, y+.70; V = mat('#D9634C', .35); cil(lx, ly, h, .075, .02, V); tubo([(lx, ly, h+.02), (lx+.05, ly, h+.24), (lx-.02, ly-.02, h+.40), (lx-.14, ly-.06, h+.42)], .008, CROMO)
     o = cil(lx-.17, ly-.07, h+.33, .075, .10, V, .03); bola(lx-.17, ly-.07, h+.345, .035, mat('#FFE7B8', .5, emit=6))
+    caixa(cx-.20, y+.425, h, .40, .125, .014, mat('#E9E6DF', .5), .004)
+    for r_ in range(4):
+        for k in range(13): caixa(cx-.19+k*.0293, y+.433+r_*.028, h+.014, .025, .024, .006, mat('#F7F5F0', .5), .003)
     cil(x+.13, y+.66, h, .04, .10, mat('#3D7A78', .4))
     for i in range(6): o = cil(x+.13+.014*math.cos(i), y+.66+.014*math.sin(i), h+.03, .0038, .17, mat(['#E9B44C', '#C8553D', '#3B7FB0'][i % 3])); o.rotation_euler = (.12*math.sin(i*2), .12*math.cos(i*2), 0)
     # prateleira de parede
@@ -212,6 +259,12 @@ def estante():
             if random.random() < .10: a += .06
 def tapete():
     _, x, y, w, d, h = M.MOVEIS['tapete']
+    if REAL:   # felpudo: três faixas com fios de verdade
+        for (r0, r1, cor) in ((0, .09, '#E8DFCE'), (.09, .15, '#5F8794'), (.15, None, '#E8DFCE')):
+            A = [(x+r0, y+r0, w-2*r0, d-2*r0)] if r1 is None else [(x+r0, y+r0, w-2*r0, r1-r0), (x+r0, y+d-r1, w-2*r0, r1-r0), (x+r0, y+r1, r1-r0, d-2*r1), (x+w-r1, y+r1, r1-r0, d-2*r1)]
+            for a, b, c, e in A:
+                me = bpy.data.meshes.new('tp'); me.from_pydata([(a, b, .003), (a+c, b, .003), (a+c, b+e, .003), (a, b+e, .003)], [], [(0, 1, 2, 3)]); o = obj('tapete', me, mat(cor, .95, tecido=True)); pelos(o, int(c*e*9000)+60, .010, mat(cor, .95, tecido=True), 14, .0011, .5)
+        return
     caixa(x, y, .001, w, d, .008, mat('#E8DFCE', .95, bump=.8, escala=300, tecido=True), .004); caixa(x+.09, y+.09, .002, w-.18, d-.18, .0085, mat('#5F8794', .95, bump=.8, escala=300, tecido=True), .003); caixa(x+.15, y+.15, .003, w-.30, d-.30, .009, mat('#E8DFCE', .95, bump=.8, escala=300, tecido=True), .003)
 
 # ------------------------------------------------------------ brinquedos
@@ -227,6 +280,9 @@ def brinquedos():
         bola(cx+s*.09, cy, .465, .042, p, (1, .6, 1)); bola(cx+s*.09, cy-.017, .465, .026, p2, (1, .5, 1)); bola(cx+s*.045, cy-.104, .395, .011, PRETO)
         bola(cx+s*.145, cy-.05, .19, .05, p, (.9, .9, 1.7), (.5, -s*.5, 0)); bola(cx+s*.10, cy-.16, .055, .058, p, (1, 1.7, .95), (0, 0, s*.25)); bola(cx+s*.122, cy-.255, .058, .040, p2, (1, .25, 1))
         o = cil(cx+s*.035, cy-.105, .262, .024, .05, mat('#C8323A', .6), .006, eixo='x'); o.rotation_euler.y = -s*math.pi/2
+    if REAL:
+        for o in list(bpy.data.objects):
+            if o.name.startswith('bola') and o.data.materials and o.data.materials[0] in (p, p2) and not o.modifiers: pelos(o, 1400, .011, o.data.materials[0], 14)
     # aspirador
     _, x, y, w, d, h = B['aspirador']; v = mat('#C93A3A', .25); cy = y+d/2
     bola(x+.19, cy, .13, .13, v, (1.35, .95, .85)); cil(x+.28, cy, .13, .085, .17, vidro()); cil(x+.28, cy, .295, .088, .02, PRETO); bola(x+.28, cy, .19, .05, mat('#9A8F84', .9), (1, 1, .8))
@@ -280,6 +336,8 @@ def pista():
         faixa(P, s*(m-.010) if s < 0 else m-.010, s*m if s < 0 else m, .012, lar, .022)
         faixa(P, s*(m-.026)-.004, s*(m-.026)+.004, .0165, BRANCO)
     faixa(P, -.004, .004, .0166, mat('#FFD34D', .5), filtro=lambda i: i % 8 < 4)
+    for i in range(0, n, 25): # emendas dos trechos de plástico
+        x, y, z = P[i]; a, b = P[i-2], P[(i+2) % n]; r = math.atan2(b[1]-a[1], b[0]-a[0]); inc = math.atan2(b[2]-a[2], math.hypot(b[0]-a[0], b[1]-a[1])); o = caixa(x-.0012, y-m, z+.0155, .0024, 2*m, .0011, PRETO, 0, r); o.rotation_euler = (0, -inc, r)
     # apoios: colunas de blocos sob os trechos no ar (não embaixo da cama nem da mesa)
     dent = lambda x, y, k: (lambda q: q[1]-.05 < x < q[1]+q[3]+.05 and q[2]-.05 < y < q[2]+q[4]+.05)(M.MOVEIS[k])
     cor = ['#D9483B', '#2F7FC1', '#F2B632', '#3FA35B']; u = 0
@@ -309,10 +367,22 @@ def pista():
         me = bpy.data.meshes.new('tb'); bm.to_mesh(me); bm.free(); o = obj('tubo', me, mat(c, .25), True); o.modifiers.new('s', 'SOLIDIFY').thickness = .004
     # salto do colchão
     faixa(P, -.09, .09, .0175, mat('#A985D8', .5), filtro=lambda i: math.dist(P[i][:2], (.95, 3.35)) < .10)
-    # karts no grid (tamanho real no jogo)
-    for i in range(8):
-        x, y = 4.80+(i//2)*.075+(i % 2)*.03, .60+(-.05 if i % 2 else .05); c = mat(cor[i % 4], .25); caixa(x, y-.010, .020, .041, .020, .008, c, .003); caixa(x+.018, y-.006, .027, .016, .012, .008, PRETO, .003); bola(x+.024, y, .040, .006, mat('#F1D2A9'))
-        for a in (.008, .033):
+    # karts no grid (tamanho real no jogo); nas vistas de dentro entra o MONSTRO do próprio jogo
+    glb = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../modelos/veiculos/monstro.glb')
+    if REAL and os.path.exists(glb):
+        antes = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=glb); base = [o for o in bpy.data.objects if o not in antes]; bpy.context.view_layer.update()
+        pts = [o.matrix_world @ Vector(v) for o in base if o.type == 'MESH' for v in o.bound_box]; k = .046/(max(p.y for p in pts)-min(p.y for p in pts)); z0 = min(p.z for p in pts); mw = {o: o.matrix_world.copy() for o in base if o.type == 'MESH'}
+        for i in range(8):
+            x, y = 4.82+(i//2)*.080+(i % 2)*.035, .60+(-.05 if i % 2 else .05); A = Matrix.Translation((x, y, .0175)) @ Matrix.Rotation(-math.pi/2, 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -z0)); tinta = mat((cor+['#8A5BB5', '#F6F1E6', '#1FA7A0', '#F07C22'])[i], .22)
+            for o, m0 in mw.items():
+                c = bpy.data.objects.new('kart', o.data); sc.collection.objects.link(c); c.matrix_world = A @ m0
+                for sl in c.material_slots:
+                    if sl.material and sl.material.name.startswith('pintura'): sl.link = 'OBJECT'; sl.material = tinta
+        for o in base: bpy.data.objects.remove(o)
+    else:
+      for i in range(8):
+          x, y = 4.80+(i//2)*.075+(i % 2)*.03, .60+(-.05 if i % 2 else .05); c = mat(cor[i % 4], .25); caixa(x, y-.010, .020, .041, .020, .008, c, .003); caixa(x+.018, y-.006, .027, .016, .012, .008, PRETO, .003); bola(x+.024, y, .040, .006, mat('#F1D2A9'))
+          for a in (.008, .033):
             for s in (-1, 1): cil(x+a, y+s*.0115, .0215, .0055, .005, PRETO, eixo='y', n=16, b=0)
 
 casca(); cama(); criado(); mesa(); cadeira(); guarda(); estante(); tapete(); brinquedos(); pista()
@@ -326,17 +396,28 @@ def luz(tipo, loc, alvo, e, cor, tam):
     else: l.size = tam
     o = bpy.data.objects.new('l', l); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (Vector(alvo)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
 topo = VISTA == 'planta'
-luz('SUN', (7, -4, 9) if not topo else (4.2, 1.5, 9), (3, 3, 0), 2.6, '#FFF0DA', .06 if not topo else .12)
-luz('AREA', (3.2, 2.5, 6), (3.2, 2.5, 0), 130, '#FFFFFF', 5)
+if REAL:
+    nt = w.node_tree; L = nt.links.new; tc = nt.nodes.new('ShaderNodeTexCoord'); se = nt.nodes.new('ShaderNodeSeparateXYZ'); rp = nt.nodes.new('ShaderNodeValToRGB'); L(tc.outputs['Generated'], se.inputs[0]); L(se.outputs[2], rp.inputs[0]); L(rp.outputs[0], bg.inputs[0])
+    e = rp.color_ramp.elements; e[0].position = 0; e[0].color = lin('#6E8A58'); e[1].position = .35; e[1].color = lin('#86B4DE'); e.new(.02).color = lin('#A9BE93'); e.new(.05).color = lin('#EAF3FA'); bg.inputs[1].default_value = 2.2
+    luz('SUN', (6.6, 10.6, 6.2), (3.35, 3.2, .1), 9, '#FFE2B8', .012)
+    jx, jz, jw, jh = M.JANELA; luz('AREA', (jx+jw/2, SY+.2, jz+jh/2), (jx+jw/2, 0, .6), 95, '#DCEBFF', 1.3)
+    luz('AREA', (3.6, 1.6, 2.62), (3.6, 1.6, 0), 26, '#FFF1DE', 2.6)
+else:
+    luz('SUN', (7, -4, 9) if not topo else (4.2, 1.5, 9), (3, 3, 0), 2.6, '#FFF0DA', .06 if not topo else .12)
+    luz('AREA', (3.2, 2.5, 6), (3.2, 2.5, 0), 130, '#FFFFFF', 5)
 cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co; cam.type = 'ORTHO'; cam.clip_end = 60
-if topo:
+if REAL:
+    pos, al, mm, W, H, foco = {'quarto': ((6.12, .22, 1.62), (2.35, 3.35, .50), 19, 1600, 1000, None), 'kart': ((5.27, .635, .066), (3.6, .98, .085), 21, 1600, 900, .34), 'cama': ((.72, 2.55, .74), (2.6, 4.25, .60), 20, 1600, 900, 1.0)}[VISTA]
+    cam.type = 'PERSP'; cam.lens = mm; cam.clip_start = .005; co.location = pos; co.rotation_euler = (Vector(al)-Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+    if foco: cam.dof.use_dof = True; cam.dof.focus_distance = foco; cam.dof.aperture_fstop = 11 if VISTA == 'kart' else 9
+elif topo:
     co.location = (SX/2, SY/2, 20); W, H = 2100, 1656; cam.ortho_scale = 6.8
 else:
     al = Vector((3.2, 2.5, 1.15)); az, el = math.radians(-47), math.radians(36)
     co.location = al+20*Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))); co.rotation_euler = (al-co.location).to_track_quat('-Z', 'Y').to_euler(); W, H = 2200, 1960; cam.ortho_scale = 8.7
-r = sc.render; r.resolution_x, r.resolution_y = (W//3, H//3) if RASC else (W, H); r.engine = 'CYCLES'; r.film_transparent = True
-sc.cycles.samples = 16 if RASC else 32; sc.cycles.use_adaptive_sampling = True; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5
-sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = -.25 if topo else .3
+r = sc.render; r.resolution_x, r.resolution_y = (W//3, H//3) if RASC else (W, H); r.engine = 'CYCLES'; r.film_transparent = not REAL
+sc.cycles.samples = (24 if RASC else 64) if REAL else 16 if RASC else 32; sc.cycles.use_adaptive_sampling = True; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 7 if REAL else 5; sc.cycles.sample_clamp_indirect = 6
+sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .55 if REAL else -.25 if topo else .3
 bpy.context.view_layer.update()
 pr = lambda p: (lambda v: [round(v.x*W, 1), round((1-v.y)*H, 1)])(world_to_camera_view(sc, co, Vector(p)))
 J = {'w': W, 'h': H, 'pista': [pr(p) for p in M.pontos()[::6]], 'setores': [[a, pr((x, y, min(M.pontos(), key=lambda p: math.dist(p[:2], (x, y)))[2]))] for a, x, y in M.SETORES],
