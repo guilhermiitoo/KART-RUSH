@@ -5,6 +5,7 @@ Fase de projeto: **nada disto está ligado no jogo ainda**. O mapa atual continu
 - `prancha-1.png`: vista isométrica sem teto, com cotas e proporções
 - `prancha-2.png`: planta baixa, posição de cada item, traçado e perfil de altura
 - `mapas-atuais.png`: vista aérea dos 5 mapas atuais
+- `real-quarto.png`, `real-kart.png`, `real-cama.png`: visual realista (`--vista quarto|kart|cama`, uns 5 min cada)
 - `quarto.blend`: a cena para abrir no Blender
 
 ## Mudar uma medida
