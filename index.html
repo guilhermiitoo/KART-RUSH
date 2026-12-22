@@ -5168,7 +5168,7 @@ vertical=function(k,dt){const q=gapOf(k.fi),base=hAt(k.fi,k.lat);let gy=base,hol
  if(q){k.lastGap=q.g;const rl=q.g.a-q.g.r0;if(q.t<rl){gy=base+.03+q.g.h*q.t/rl;slope+=q.g.h/q.g.ramp}else hole=true}
  if(!k.air){
   if(hole){if(k.prevRamp&&k.v>4){k.air=true;k.vy=Math.max(7,k.v*.42);k.y=k.prevGy;sfx(300,.2,'triangle');emit('jump',k)}else{k.air=true;k.vy=0;k.pit=true}}
-  else if(HAS3D&&k.prevGy!=null&&!k.prevRamp&&!gruda(k.idx)&&dt>0){const vg=(gy-k.prevGy)/dt;
+  else if(HAS3D&&k.prevGy!=null&&!k.prevRamp&&!gruda(k.idx)&&!ST.colado&&dt>0){const vg=(gy-k.prevGy)/dt;
    if(vg-(k.gvy||0)<-GRAV*dt*1.7&&k.v>30&&k.gvy>0){k.air=true;k.vy=k.gvy;k.y=k.prevGy+k.vy*dt;emit('jump',k)}else{k.y=gy;k.gvy=vg}}
   else{k.y=gy;k.gvy=0}}
  if(k.air){k.vy-=GRAV*dt;k.y+=k.vy*dt;
@@ -5240,7 +5240,7 @@ function buildAlt(d){const n0=world.children.length,p0=pitMeshes.length;_bt(d);c
   const fi=k=>{const top=Math.min(ed(k,-1)[1],ed(k,1)[1]);return livre(k,SP[k].x,SP[k].z)&&top<7?-.2:top-1.6};
   for(const s of[-1,1]){const A=ed(i,s),Bq=ed(j,s);addQ(A,Bq,[A[0],fi(i),A[2]],[Bq[0],fi(j),Bq[2]],[RT[i].x*s,0,RT[i].z*s],[RT[j].x*s,0,RT[j].z*s])}
   const La=ed(i,-1),Ra=ed(i,1),Lb=ed(j,-1),Rb=ed(j,1);addQ([La[0],fi(i),La[2]],[Lb[0],fi(j),Lb[2]],[Ra[0],fi(i),Ra[2]],[Rb[0],fi(j),Rb[2]],[0,-1,0],[0,-1,0]);
-  if(i%12===0&&HT[i]>6&&livre(i,SP[i].x,SP[i].z))pil.push(i)}
+  if(i%12===0&&HT[i]>6&&!d.semPilar&&livre(i,SP[i].x,SP[i].z))pil.push(i)}
  if(v){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setIndex(idx);world.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:LN(d.saia||(d.P&&d.P.tema==='candy'?0xF4A6C8:d.P&&d.P.tema==='fogo'?0x3A2C2A:0x8A94A6)),roughness:.85,side:THREE.DoubleSide})))}
  if(pil.length){const pm=new THREE.InstancedMesh(new THREE.CylinderGeometry(2.2,2.8,1,12),new THREE.MeshStandardMaterial({color:LN(0x9AA4B6),roughness:.7}),pil.length);
   pil.forEach((i,n)=>{o.position.set(SP[i].x,(HT[i]-1.6)/2,SP[i].z);o.rotation.set(0,0,0);o.scale.set(1,HT[i]-1.6,1);o.updateMatrix();pm.setMatrixAt(n,o.matrix)});world.add(pm)}
@@ -5288,7 +5288,7 @@ const _cc=cenarioComum;cenarioComum=function(d){if(!d.alt)return _cc(d);const hw
   for(let f=0;f<11;f++){const x=-hw+1+f*(W-2)/10,m=new THREE.Mesh(new THREE.ConeGeometry(.9,1.8,3),new THREE.MeshBasicMaterial({color:flagCols[f%5],side:THREE.DoubleSide}));m.rotation.x=Math.PI;m.position.set(x,15.8,0);g.add(m)}
   [-1,1].forEach(s=>{const pl=B(.4,17,.4,0x9DB0B9);pl.position.set(s*(hw+1.4),8.5,0);g.add(pl)});world.add(g)}
  const bx=[];for(let u=.08;u<.97;u+=.105){if(nearGap(u,10)||d.esp.some(([a,b])=>u>a-.01&&u<b+.01))continue;bx.push(u)}
- bx.forEach((u,k)=>[-20,-10,0,10,20].forEach((l,j)=>{if((k+j)%2)return;const p=ptAt(u,l),m=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.2,2.2),new THREE.MeshStandardMaterial({map:BOXTEX,emissive:0xFFFFFF,emissiveMap:BOXTEX,emissiveIntensity:.45,roughness:.3}));
+ bx.forEach((u,k)=>[-20,-10,0,10,20].forEach((l,j)=>{if((k+j)%2)return;const p=ptAt(u,W<68?l*W/72:l),m=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.2,2.2),new THREE.MeshStandardMaterial({map:BOXTEX,emissive:0xFFFFFF,emissiveMap:BOXTEX,emissiveIntensity:.45,roughness:.3}));
   m.position.set(p.x,p.y+2.2,p.z);world.add(m);ibs.push({x:p.x,z:p.z,m,cd:0,h:p.y})}));d.boxes=bx};
 /* moedas na altura da pista; setas da faixa gruda-gruda andando */
 on('construido',d=>{if(!d.alt||!d.pv)return;d.pv.coins.forEach(c=>{let b=0,bd=1e9;for(let i=0;i<N;i+=2){const q=(SP[i].x-c.x)**2+(SP[i].z-c.z)**2;if(q<bd){bd=q;b=i}}c.y=HT[b]})});
@@ -5804,6 +5804,7 @@ on('visuals',dt=>{for(const k of karts){if(k.trT===undefined)continue;k.trT+=dt;
 <script src="deluxe/dx-map-vulcao.js"></script>
 <script src="deluxe/dx-vulcao-blender.js"></script>
 <script src="deluxe/dx-room-rules.js"></script>
+<script src="deluxe/dx-quarto-dados.js"></script>
 <script src="deluxe/dx-map-quarto.js"></script>
 <script>
 if(window.PHONE)throw new Error('PHONEMODE');

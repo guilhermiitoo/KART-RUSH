@@ -126,5 +126,20 @@ def conferir():
     print('TRAÇADO OK' if ok else 'TRAÇADO COM PROBLEMA'); return ok
 
 
+def js(arq):
+    """dados do mapa para o jogo: x = leste, z = sul, y = altura (unidades do jogo, centro do quarto = 0,0)"""
+    import json
+    P = pontos(); n = round(comprimento(P)/.2); L = [0]
+    for a, b in zip(P, P[1:]+P[:1]): L.append(L[-1]+math.dist(a, b))
+    pts, j = [], 0
+    for k in range(n):
+        while L[j+1] < k*L[-1]/n: j += 1
+        x, y, z = P[j]; pts.append([round((x-SALA[0]/2)*ESCALA, 1), round((SALA[1]/2-y)*ESCALA, 1), round((z+.0155)*ESCALA, 1)])
+    d = {'esc': ESCALA, 'sala': SALA, 'W': PISTA_L*ESCALA, 'pts': pts, 'moveis': {k: v[1:] for k, v in {**MOVEIS, **BRINQUEDOS}.items()}, 'setores': SETORES}
+    open(arq, 'w').write('/* gerado por blender/quarto/medidas.py --js: não editar à mão */\nwindow.KRQuarto=' + json.dumps(d, ensure_ascii=False, separators=(',', ':')) + ';\n')
+
+
 if __name__ == '__main__':
+    import sys
+    if '--js' in sys.argv: js(sys.argv[sys.argv.index('--js')+1])
     raise SystemExit(0 if conferir() else 1)

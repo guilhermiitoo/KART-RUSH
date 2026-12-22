@@ -1,6 +1,7 @@
-# Quarto dos Gigantes 2.0: projeto
+# Quarto dos Gigantes 2.0
 
-Fase de projeto: **nada disto está ligado no jogo ainda**. O mapa atual continua em `deluxe/dx-map-quarto.js`.
+O mapa jogável está em `deluxe/dx-map-quarto.js`; o visual vem de `modelos/quarto/`, com a luz do Blender gravada nas texturas.
+Abra o jogo por um servidor (http): direto do arquivo, o navegador bloqueia os modelos e aparecem caixas simples.
 
 - `prancha-1.png`: vista isométrica sem teto, com cotas e proporções
 - `prancha-2.png`: planta baixa, posição de cada item, traçado e perfil de altura
@@ -27,3 +28,15 @@ python3 blender/quarto/quarto.py --saida saida --vista planta && python3 blender
 ```
 
 As pranchas saem em HTML dentro de `saida/`. `--rascunho` faz uma foto pequena em segundos.
+
+## Levar a mudança para o jogo
+
+```bash
+python3 blender/quarto/medidas.py --js deluxe/dx-quarto-dados.js
+```
+
+```bash
+python3 blender/quarto/quarto.py --saida modelos/quarto --vista jogo
+```
+
+O primeiro atualiza o traçado; o segundo regrava texturas e modelos (demorado; `--rascunho` leva cerca de 1 minuto, para testar).
